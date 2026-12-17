@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hfa-auditor-pwa-v1';
+const CACHE_NAME = 'hfa-auditor-pwa-v2';
 const APP_SHELL = [
   '/',
   '/index.html',
