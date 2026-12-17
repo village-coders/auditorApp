@@ -8,7 +8,7 @@ export default function DashboardLayout() {
   return (
     <>
       <AppHeader title="Auditor App" />
-      <PwaManager appName="HFA Auditor" />
+      <PwaManager appName="HFA Auditor" showPushPrompt />
       <div className="app-content">
         <Outlet />
       </div>
