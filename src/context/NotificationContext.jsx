@@ -1,10 +1,20 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { AuthContext } from './AuthContext';
-import { getNotifications, markNotificationRead, markAllNotificationsRead } from '../api/notifications';
+import { getNotifications, markNotificationRead } from '../api/notifications';
 import { getAudits } from '../api/audits';
 import { subscribeToWebPush } from '../lib/push';
 
 export const NotificationContext = createContext(null);
+
+const AUDIT_NOTIFICATION_RE = /\b(audit|audits|auditor|inspection|nc report|nc correction|nc closed|non-conformity|non conformity|stage 1|stage 2|surveillance)\b/i;
+
+function isAuditNotification(n) {
+  if (!n) return false;
+  const link = String(n.link || '').toLowerCase();
+  if (link.startsWith('/tickets') || link.startsWith('/ticket')) return false;
+  const text = `${n.title || ''} ${n.message || ''} ${n.link || ''}`;
+  return AUDIT_NOTIFICATION_RE.test(text);
+}
 
 function showDeviceNotification(title, body, url = '/') {
   if (typeof window === 'undefined' || !('Notification' in window)) return;
@@ -50,10 +60,9 @@ export function NotificationProvider({ children }) {
         getAudits().catch(() => ({ data: [] }))
       ]);
 
-      const notifList = Array.isArray(notifRes?.data) ? notifRes.data : [];
-      const serverUnread = typeof notifRes?.unreadCount === 'number'
-        ? notifRes.unreadCount
-        : notifList.filter(n => !n.is_read).length;
+      const rawNotifList = Array.isArray(notifRes?.data) ? notifRes.data : [];
+      const notifList = rawNotifList.filter(isAuditNotification);
+      const serverUnread = notifList.filter(n => !n.is_read).length;
 
       const allAudits = Array.isArray(auditsRes?.data) ? auditsRes.data : (Array.isArray(auditsRes) ? auditsRes : []);
       const userId = String(user?.id || user?._id || '');
@@ -205,10 +214,13 @@ export function NotificationProvider({ children }) {
   };
 
   const markAllAsRead = async () => {
+    const unreadIds = notifications.filter(n => !n.is_read && n._id).map(n => n._id);
     setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
     setUnreadCount(0);
     try {
-      await markAllNotificationsRead();
+      if (unreadIds.length > 0) {
+        await Promise.allSettled(unreadIds.map(id => markNotificationRead(id)));
+      }
     } catch {
       // ignore
     }
