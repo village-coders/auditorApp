@@ -8,6 +8,24 @@ export const NotificationContext = createContext(null);
 
 const AUDIT_NOTIFICATION_RE = /\b(audit|audits|auditor|inspection|nc report|nc correction|nc closed|non-conformity|non conformity|stage 1|stage 2|surveillance)\b/i;
 
+export const NOTIFICATION_CATEGORIES = [
+  { key: 'all', label: 'All' },
+  { key: 'assigned', label: 'Assigned Audits' },
+  { key: 'nc', label: 'NC & Reviews' },
+  { key: 'updates', label: 'Schedule & Updates' }
+];
+
+function classifyAuditNotification(n) {
+  const text = `${n?.title || ''} ${n?.message || ''}`.toLowerCase();
+  if (/\b(nc|non-conformity|non conformity|correction)\b/.test(text)) {
+    return { category: 'nc', categoryLabel: 'NC & Reviews' };
+  }
+  if (/\b(assigned|new audit)\b/.test(text)) {
+    return { category: 'assigned', categoryLabel: 'Assigned Audits' };
+  }
+  return { category: 'updates', categoryLabel: 'Schedule & Updates' };
+}
+
 function isAuditNotification(n) {
   if (!n) return false;
   const link = String(n.link || '').toLowerCase();
@@ -61,7 +79,9 @@ export function NotificationProvider({ children }) {
       ]);
 
       const rawNotifList = Array.isArray(notifRes?.data) ? notifRes.data : [];
-      const notifList = rawNotifList.filter(isAuditNotification);
+      const notifList = rawNotifList
+        .filter(isAuditNotification)
+        .map(n => ({ ...n, ...classifyAuditNotification(n) }));
       const serverUnread = notifList.filter(n => !n.is_read).length;
 
       const allAudits = Array.isArray(auditsRes?.data) ? auditsRes.data : (Array.isArray(auditsRes) ? auditsRes : []);
@@ -105,7 +125,9 @@ export function NotificationProvider({ children }) {
             route,
             routeState: { audit: a },
             created_at: a.updatedAt || a.createdAt,
-            type: 'warning'
+            type: 'warning',
+            category: 'nc',
+            categoryLabel: 'NC & Reviews'
           });
         } else {
           todos.push({
@@ -115,7 +137,9 @@ export function NotificationProvider({ children }) {
             route,
             routeState: { audit: a },
             created_at: a.createdAt,
-            type: 'info'
+            type: 'info',
+            category: 'assigned',
+            categoryLabel: 'Assigned Audits'
           });
         }
       }
@@ -247,6 +271,7 @@ export function NotificationProvider({ children }) {
         todoItems,
         todoCount: todoItems.length,
         totalBadgeCount: unreadCount + todoItems.length,
+        notificationCategories: NOTIFICATION_CATEGORIES,
         loading,
         liveAlert,
         dismissLiveAlert,
