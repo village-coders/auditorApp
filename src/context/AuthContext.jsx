@@ -2,6 +2,7 @@ import React, { createContext, useState, useEffect } from 'react';
 import { logoutApi } from '../api/auth';
 import { clearApiCache } from '../api/client';
 import { getSocket, disconnectSocket } from '../lib/socket';
+import { unsubscribeFromWebPush } from '../lib/push';
 
 export const AuthContext = createContext();
 
@@ -26,6 +27,8 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     const handleAuthError = () => {
       disconnectSocket();
+      unsubscribeFromWebPush();
+      navigator.clearAppBadge?.().catch?.(() => {});
       setUser(null);
       setToken(null);
     };
@@ -42,9 +45,11 @@ export const AuthProvider = ({ children }) => {
   };
 
   const handleLogout = async () => {
+    await unsubscribeFromWebPush();
     await logoutApi();
     disconnectSocket();
     clearApiCache();
+    navigator.clearAppBadge?.().catch?.(() => {});
     localStorage.removeItem('user');
     localStorage.removeItem('token');
     setUser(null);

@@ -57,7 +57,7 @@ function showDeviceNotification(title, body, url = '/') {
 }
 
 export function NotificationProvider({ children }) {
-  const { user } = useContext(AuthContext);
+  const { user, token } = useContext(AuthContext);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [todoItems, setTodoItems] = useState([]);
@@ -71,7 +71,7 @@ export function NotificationProvider({ children }) {
   const initializedRef = useRef(false);
 
   const fetchAll = useCallback(async () => {
-    if (!user) return;
+    if (!user || !token) return;
     try {
       const [notifRes, auditsRes] = await Promise.all([
         getNotifications().catch(() => ({ data: [], unreadCount: 0 })),
@@ -192,13 +192,14 @@ export function NotificationProvider({ children }) {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, token]);
 
   useEffect(() => {
-    if (!user) {
+    if (!user || !token) {
       setNotifications([]);
       setUnreadCount(0);
       setTodoItems([]);
+      setLiveAlert(null);
       initializedRef.current = false;
       seenIdsRef.current.clear();
       return;
@@ -225,7 +226,7 @@ export function NotificationProvider({ children }) {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('hfa-socket-notification', onFocus);
     };
-  }, [user, fetchAll]);
+  }, [user, token, fetchAll]);
 
   const markAsRead = async (id) => {
     setNotifications(prev => prev.map(n => n._id === id ? { ...n, is_read: true } : n));
@@ -251,6 +252,7 @@ export function NotificationProvider({ children }) {
   };
 
   const requestDeviceAlerts = async () => {
+    if (!user || !token) return 'denied';
     if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
     const perm = await Notification.requestPermission();
     setDeviceAlertPermission(perm);
